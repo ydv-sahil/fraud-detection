@@ -64,5 +64,12 @@ python -m venv $env:USERPROFILE\venvs\upi-fraud
   (22 of them legit), 89 sent to review; ~45 ms p50 scoring latency incl. SHAP.
 - **Hardest pattern:** `fake_qr` (looks like an ordinary shop payment) — 0–40% recall; better signals would be merchant-side (QR registration age, complaint history).
 
+## Deploy on Streamlit Community Cloud
+
+The dashboard runs fully in-process when `FRAUD_API_URL` is not set (models and feature store are loaded
+inside the app), so it deploys as-is: on share.streamlit.io choose this repository, branch `main`,
+main file `app/dashboard.py`. The trained artefacts in `artifacts/` are committed, and `requirements.txt`
+pins the exact library versions they were trained with.
+
 Results are written to `artifacts/metrics.json` and shown in the dashboard.
 All data is synthetic; no real customer data is used.
