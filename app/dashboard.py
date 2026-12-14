@@ -126,20 +126,20 @@ with tabs[0]:
     l, r = st.columns(2)
     ft = pd.Series(d["fraud_by_type"]).rename_axis("fraud_type").reset_index(name="txns")
     l.plotly_chart(px.bar(ft, x="fraud_type", y="txns", title="Fraud transactions by pattern", color="fraud_type"),
-                   use_container_width=True)
+                   width="stretch")
     raw = raw.assign(hour=raw.timestamp.dt.hour)
     hr = raw.groupby("hour").is_fraud.mean().reset_index()
     r.plotly_chart(px.line(hr, x="hour", y="is_fraud", markers=True, title="Fraud rate by hour of day")
-                   .update_yaxes(tickformat=".2%"), use_container_width=True)
+                   .update_yaxes(tickformat=".2%"), width="stretch")
 
     l, r = st.columns(2)
     ch = raw.groupby("channel").is_fraud.mean().reset_index()
     l.plotly_chart(px.bar(ch, x="channel", y="is_fraud", title="Fraud rate by UPI channel")
-                   .update_yaxes(tickformat=".2%"), use_container_width=True)
+                   .update_yaxes(tickformat=".2%"), width="stretch")
     samp = pd.concat([raw[raw.is_fraud == 1], raw[raw.is_fraud == 0].sample(20000, random_state=0)])
     samp["label"] = np.where(samp.is_fraud == 1, "fraud", "legit")
     r.plotly_chart(px.box(samp, x="label", y="amount", log_y=True, color="label",
-                          title="Amount distribution (log scale)"), use_container_width=True)
+                          title="Amount distribution (log scale)"), width="stretch")
 
     daily = raw.set_index("timestamp").resample("D").agg(txns=("amount", "size"), fraud=("is_fraud", "sum")).reset_index()
     fig = px.bar(daily, x="timestamp", y="txns", title="Daily volume (bars) and fraud count (line)")
@@ -148,7 +148,7 @@ with tabs[0]:
     for name, s in M["splits"].items():
         fig.add_vrect(x0=s["start"], x1=s["end"], opacity=0.07, annotation_text=name, line_width=0,
                       fillcolor={"train": "blue", "validation": "orange", "test": "green"}[name])
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
     st.info("Shaded regions show the **temporal split**: the model is trained on the past and evaluated on the future, "
             f"after dropping a {d['burn_in_days']}-day burn-in where user histories are still empty.")
 
@@ -158,7 +158,7 @@ with tabs[1]:
                                       "false_positive_rate", "alerts_per_1k"]]
     st.subheader("Test-window metrics (thresholds tuned on validation only)")
     st.dataframe(mm.style.format("{:.4f}").highlight_max(axis=0, subset=["pr_auc", "roc_auc", "recall", "f2"]),
-                 use_container_width=True)
+                 width="stretch")
     st.caption("PR-AUC is the headline metric: with ~0.3% fraud, ROC-AUC looks great for almost any model, "
                "while PR-AUC reflects how many alerts are actually fraud.")
 
@@ -171,26 +171,26 @@ with tabs[1]:
     pr.update_layout(title="Precision-Recall curve", xaxis_title="Recall", yaxis_title="Precision", height=420)
     roc.update_layout(title="ROC curve", xaxis_title="False positive rate", yaxis_title="True positive rate",
                       height=420, xaxis_type="log")
-    l.plotly_chart(pr, use_container_width=True)
-    r.plotly_chart(roc, use_container_width=True)
+    l.plotly_chart(pr, width="stretch")
+    r.plotly_chart(roc, width="stretch")
 
     l, r = st.columns(2)
     imb = pd.DataFrame(M["imbalance_experiment"]).T
     l.subheader("Class-imbalance strategies (XGBoost)")
     l.dataframe(imb[["val_pr_auc", "pr_auc", "precision", "recall", "f2"]].style.format("{:.4f}"),
-                use_container_width=True)
+                width="stretch")
     l.caption("Final system uses class weighting for XGBoost and SMOTE (applied to the training window only) for LightGBM.")
     rt = pd.DataFrame(M["recall_by_fraud_type"]).reset_index(names="fraud_type").melt(
         id_vars="fraud_type", var_name="model", value_name="recall")
     r.plotly_chart(px.bar(rt, x="fraud_type", y="recall", color="model", barmode="group",
-                          title="Recall by fraud pattern (test)"), use_container_width=True)
+                          title="Recall by fraud pattern (test)"), width="stretch")
 
     st.subheader("Novel-pattern experiment")
     nv = M["novelty_experiment"]
     st.write(f"All **`{nv['held_out_type']}`** frauds were removed from training/validation; the test window still "
              f"contains {nv['n_test_cases']} of them. Does each system catch a pattern it has never seen?")
     nvt = pd.DataFrame({k: v for k, v in nv.items() if isinstance(v, dict)}).T
-    st.dataframe(nvt[["recall_on_unseen_type", "overall_precision", "alerts_per_1k"]].style.format("{:.3f}"), use_container_width=True)
+    st.dataframe(nvt[["recall_on_unseen_type", "overall_precision", "alerts_per_1k"]].style.format("{:.3f}"), width="stretch")
     st.caption("The supervised models cannot recognise a pattern they never saw. The Isolation Forest tripwire (trained only on legit behaviour) sends the most anomalous transactions to REVIEW, recovering part of the unseen fraud at the cost of extra alerts.")
 
     st.subheader("Threshold explorer (ensemble risk score)")
@@ -209,7 +209,7 @@ with tabs[1]:
     cm = pd.DataFrame([[tn, fp], [fn, tp]], index=["actual legit", "actual fraud"], columns=["pred legit", "pred fraud"])
     l, r = st.columns([1, 2])
     l.plotly_chart(px.imshow(cm, text_auto=True, color_continuous_scale="Blues", title="Confusion matrix"),
-                   use_container_width=True)
+                   width="stretch")
     b = M["business_impact"]
     r.markdown(f"""
 **Operating policy (chosen on validation):**
@@ -234,8 +234,8 @@ with tabs[2]:
     n = c[0].number_input("Transactions per batch", 10, 500, 100, 10)
     fp_ = c[1].slider("Injected fraud probability (demo)", 0.0, 0.3, 0.05, 0.01)
     batches = c[2].number_input("Batches", 1, 20, 3)
-    go_btn = c[3].button("▶ Stream", type="primary", use_container_width=True)
-    if c[3].button("Reset", use_container_width=True):
+    go_btn = c[3].button("▶ Stream", type="primary", width="stretch")
+    if c[3].button("Reset", width="stretch"):
         st.session_state.live = []
     placeholder = st.empty()
     if go_btn:
@@ -259,14 +259,14 @@ with tabs[2]:
         l, r = st.columns([2, 1])
         l.plotly_chart(px.scatter(live, x="timestamp", y="risk_score", color="decision", size="amount",
                                   color_discrete_map=DECISION_COLORS, hover_data=["user_id", "payee_id", "amount"],
-                                  title="Risk score over time", log_y=False), use_container_width=True)
+                                  title="Risk score over time", log_y=False), width="stretch")
         r.plotly_chart(px.pie(live, names="decision", color="decision", color_discrete_map=DECISION_COLORS,
-                              title="Decisions", hole=0.5), use_container_width=True)
+                              title="Decisions", hole=0.5), width="stretch")
         st.markdown("#### 🚨 Alerts (REVIEW / BLOCK)")
         al = live[live.decision != "APPROVE"].sort_values("timestamp", ascending=False)
         al = al.assign(reasons=al.reasons.apply(lambda x: " • ".join(x)))
         st.dataframe(al[["timestamp", "decision", "risk_score", "user_id", "payee_id", "amount", "reasons"]],
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
         if "is_fraud" in live and live.is_fraud.notna().any():
             y = live.is_fraud.fillna(0).astype(int)
             flagged = live.decision != "APPROVE"
@@ -301,12 +301,12 @@ with tabs[3]:
             st.markdown("**Top reasons**")
             for c_ in [c for c in exp["contributions"] if c["shap"] > 0 and c["feature"] not in CONTEXT_FEATURES][:5]:
                 st.markdown(f"- {c_['reason']}  `(+{c_['shap']:.2f})`")
-            st.plotly_chart(shap_bar(exp["contributions"]), use_container_width=True)
+            st.plotly_chart(shap_bar(exp["contributions"]), width="stretch")
         hist = load_raw()
         hist = hist[(hist.user_id == rr.user_id) & (hist.timestamp <= rr.timestamp)].tail(15)
         st.markdown("**User's recent history (up to this transaction)**")
         st.dataframe(hist[["timestamp", "payee_id", "amount", "txn_type", "channel", "device_id", "city", "is_fraud"]],
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
 
 # ========================================================== SCORE A TXN
 with tabs[4]:
@@ -352,17 +352,17 @@ with tabs[4]:
             else:
                 st.success("Looks like this user's normal behaviour.")
             if res.get("shap_top"):
-                st.plotly_chart(shap_bar(res["shap_top"], title="Top fraud-pushing features"), use_container_width=True)
+                st.plotly_chart(shap_bar(res["shap_top"], title="Top fraud-pushing features"), width="stretch")
 
 # ============================================================ EXPLAINABILITY
 with tabs[5]:
     l, r = st.columns(2)
     g = pd.Series(M["shap_global"]).head(20)[::-1]
     l.plotly_chart(px.bar(x=g.values, y=g.index, orientation="h", title="Global importance: mean |SHAP| (test sample)",
-                          labels={"x": "mean |SHAP|", "y": ""}, height=600), use_container_width=True)
+                          labels={"x": "mean |SHAP|", "y": ""}, height=600), width="stretch")
     g = pd.Series(M["shap_fraud_only"]).head(20)[::-1]
     r.plotly_chart(px.bar(x=g.values, y=g.index, orientation="h", title="What drives scores on actual fraud cases",
                           labels={"x": "mean |SHAP|", "y": ""}, height=600, color_discrete_sequence=["#c62828"]),
-                   use_container_width=True)
+                   width="stretch")
     st.caption("SHAP (TreeSHAP) gives each feature's contribution to an individual prediction; averaging the absolute "
                "values gives a global ranking that, unlike split-gain importance, is consistent and additive.")
